@@ -16,7 +16,8 @@ public abstract class ClientPlayerEntityMixin {
     private void legitcrit$forceJump(CallbackInfo ci) {
         ClientPlayerEntity self = (ClientPlayerEntity) (Object) this;
         if (CritController.shouldJumpNow(self)) {
-            self.input.jump = true;
+            // Штатный прыжок — тот же путь, что при нажатии пробела.
+            self.jump();
             CritController.consumeJump();
         }
     }
