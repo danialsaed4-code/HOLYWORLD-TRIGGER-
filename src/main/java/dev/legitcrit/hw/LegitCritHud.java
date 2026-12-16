@@ -8,7 +8,7 @@ public final class LegitCritHud {
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             if (!Config.get().hud) return;
             MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc.player == null || mc.options.debugEnabled) return;
+            if (mc.player == null || mc.getDebugHud().shouldShowDebugHud()) return;
             String line = String.format("LegitCrit | CPS~%.1f | std=%.0fms",
                     1000.0 / BehaviorTracker.meanInterval(),
                     BehaviorTracker.stdInterval());
