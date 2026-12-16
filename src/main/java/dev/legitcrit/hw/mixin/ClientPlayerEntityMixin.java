@@ -16,12 +16,15 @@ public abstract class ClientPlayerEntityMixin {
     private void legitcrit$forceJump(CallbackInfo ci) {
         ClientPlayerEntity self = (ClientPlayerEntity) (Object) this;
         if (CritController.shouldJumpNow(self)) {
-            self.input.jumping = true;
+            self.input.jump = true;
             CritController.consumeJump();
         }
     }
 
-    @Inject(method = "damage", at = @At("HEAD"))
+    @Inject(
+        method = "damage(Lnet/minecraft/entity/damage/DamageSource;F)Z",
+        at = @At("HEAD")
+    )
     private void legitcrit$onDamage(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         CritController.onLocalPlayerDamaged();
     }
