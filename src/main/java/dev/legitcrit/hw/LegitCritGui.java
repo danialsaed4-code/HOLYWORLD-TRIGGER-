@@ -25,8 +25,7 @@ public class LegitCritGui extends Screen {
 
     private static boolean contextOpen = false;
     private static boolean triggerOn = true;
-    private static boolean critOnlyOn = true;
-    private static boolean neuroOn = false;
+    private static boolean modeNeuro = false; // false = Только криты, true = Нейро тригер
     private static int activeTab = 0;
     private static ReplayProfile pendingProfile = null;
 
@@ -73,6 +72,7 @@ public class LegitCritGui extends Screen {
                 pendingProfile = null;
                 nameField.setText("");
                 ProfileManager.setActive(name);
+                modeNeuro = true; // после сохранения включаем нейро
             }
             refreshWidgets();
         }).dimensions(rx + 110, by + 4, 100, 18).build();
@@ -84,7 +84,7 @@ public class LegitCritGui extends Screen {
     private void refreshWidgets() {
         if (nameField == null) return;
         boolean rec = Recorder.isRecording();
-        boolean neuro = neuroOn && activeTab == 0;
+        boolean neuro = modeNeuro && activeTab == 0;
 
         boolean canStart = neuro && !rec && pendingProfile == null;
         boolean canStop = neuro && rec;
@@ -94,6 +94,25 @@ public class LegitCritGui extends Screen {
         stopBtn.visible = canStop;
         saveBtn.visible = canSave;
         nameField.visible = canSave;
+    }
+
+    private void applyMode() {
+        if (modeNeuro) {
+            // Включаем нейро: если активного профиля нет — берём первый из списка.
+            if (ProfileManager.getActiveName() == null) {
+                Map<String, ReplayProfile> all = ProfileManager.loadAll();
+                if (!all.isEmpty()) {
+                    String first = all.keySet().iterator().next();
+                    ProfileManager.setActive(first);
+                }
+            }
+            if (ProfileManager.getActiveName() != null) {
+                ProfileManager.setUsing(true);
+            }
+        } else {
+            // Только криты — профиль отключаем.
+            ProfileManager.clearActive();
+        }
     }
 
     @Override
@@ -117,13 +136,19 @@ public class LegitCritGui extends Screen {
             ctx.drawText(this.textRenderer, "Trigger Bot Settings", rx, y + 14, TEXT_DIM, false);
             drawToggle(ctx, rx, y + 36, 220, "Trigger Bot", triggerOn);
 
-            if (neuroOn) {
-                ctx.drawText(this.textRenderer, "Нейро тригер — запись профиля", rx, y + 68, TEXT, false);
+            String modeText = modeNeuro ? "Режим: Нейро тригер" : "Режим: Только криты";
+            ctx.drawText(this.textRenderer, modeText, rx, y + 68, TEXT, false);
+
+            if (modeNeuro) {
+                String prof = ProfileManager.getActiveName();
+                ctx.drawText(this.textRenderer,
+                        prof != null ? ("Профиль: " + prof) : "Профиль: не выбран",
+                        rx, y + 84, TEXT_DIM, false);
                 if (pendingProfile != null) {
                     ctx.drawText(this.textRenderer, String.format(
                             "Записано: intervals=%d reactions=%d",
                             pendingProfile.intervals.length, pendingProfile.reactions.length),
-                            rx, y + 84, TEXT_DIM, false);
+                            rx, y + 100, TEXT_DIM, false);
                 }
             }
         } else {
@@ -134,20 +159,28 @@ public class LegitCritGui extends Screen {
                 ReplayProfile p = e.getValue();
                 boolean active = e.getKey().equals(ProfileManager.getActiveName());
                 int color = active ? ACCENT : TEXT;
+                int rowY = y + 34 + i * 18;
                 ctx.drawText(this.textRenderer, (active ? "> " : "  ") + e.getKey(),
-                        rx, y + 34 + i * 18, color, false);
+                        rx, rowY, color, false);
                 ctx.drawText(this.textRenderer, String.format("%.0fms | %d",
-                        p.meanInterval, p.samples), rx + 160, y + 34 + i * 18, TEXT_DIM, false);
+                        p.meanInterval, p.samples), rx + 140, rowY, TEXT_DIM, false);
+
+                int delX = rx + 250;
+                int delY = rowY - 2;
+                boolean hoverDel = inRect(mouseX, mouseY, delX, delY, 14, 14);
+                ctx.fill(delX, delY, delX + 14, delY + 14, hoverDel ? 0xFFAA3333 : 0xFF442222);
+                ctx.drawText(this.textRenderer, "X", delX + 4, delY + 2, 0xFFFFFFFF, false);
                 i++;
             }
         }
 
         if (contextOpen) {
             int cx = x - 110, cy = y + 50;
-            ctx.fill(cx, cy, cx + 100, cy + 120, PANEL_LIGHT);
-            drawMenuItem(ctx, cx + 6, cy + 8, "Trigger Bot", triggerOn);
-            drawMenuItem(ctx, cx + 6, cy + 36, "Только криты", critOnlyOn);
-            drawMenuItem(ctx, cx + 6, cy + 64, "Нейро тригер", neuroOn);
+            ctx.fill(cx, cy, cx + 110, cy + 80, PANEL_LIGHT);
+
+            // Два взаимоисключающих пункта
+            drawMenuItem(ctx, cx + 6, cy + 8, "Только криты", !modeNeuro);
+            drawMenuItem(ctx, cx + 6, cy + 36, "Нейро тригер", modeNeuro);
         }
 
         super.render(ctx, mouseX, mouseY, delta);
@@ -169,8 +202,9 @@ public class LegitCritGui extends Screen {
         ctx.fill(knobX, swY + 2, knobX + 12, swY + 14, 0xFFFFFFFF);
     }
 
-    private void drawMenuItem(DrawContext ctx, int x, int y, String label, boolean on) {
-        ctx.drawText(this.textRenderer, label, x, y, on ? ACCENT : TEXT_DIM, false);
+    private void drawMenuItem(DrawContext ctx, int x, int y, String label, boolean active) {
+        ctx.drawText(this.textRenderer, (active ? "> " : "  ") + label, x, y,
+                active ? ACCENT : TEXT_DIM, false);
     }
 
     private boolean inRect(int mx, int my, int x, int y, int w, int h) {
@@ -180,6 +214,7 @@ public class LegitCritGui extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int x = wx(), y = wy();
+        int rx = x + 110;
 
         // Вкладка Trigger Bot
         if (inRect((int) mouseX, (int) mouseY, x + 6, y + 50, 88, 26)) {
@@ -213,14 +248,22 @@ public class LegitCritGui extends Screen {
             return true;
         }
 
-        // Клик по профилю
+        // Клик по профилю / кнопка удаления
         if (activeTab == 1) {
             Map<String, ReplayProfile> all = ProfileManager.loadAll();
             int i = 0;
             for (String name : all.keySet()) {
-                if (inRect((int) mouseX, (int) mouseY, x + 110, y + 30 + i * 18, 260, 18)) {
+                int rowY = y + 34 + i * 18;
+                if (inRect((int) mouseX, (int) mouseY, rx, rowY - 2, 240, 18)) {
                     ProfileManager.setActive(name);
                     pendingProfile = null;
+                    modeNeuro = true;
+                    applyMode();
+                    refreshWidgets();
+                    return true;
+                }
+                if (inRect((int) mouseX, (int) mouseY, rx + 250, rowY - 2, 14, 14)) {
+                    ProfileManager.delete(name);
                     refreshWidgets();
                     return true;
                 }
@@ -228,23 +271,18 @@ public class LegitCritGui extends Screen {
             }
         }
 
-        // Подменю
+        // Подменю: Только криты / Нейро тригер
         if (contextOpen) {
             int cx = x - 110, cy = y + 50;
-            if (inRect((int) mouseX, (int) mouseY, cx, cy, 100, 26)) {
-                triggerOn = !triggerOn;
-                Config.get().triggerEnabled = triggerOn;
-                Config.save();
+            if (inRect((int) mouseX, (int) mouseY, cx, cy, 110, 26)) {
+                modeNeuro = false;
+                applyMode();
+                refreshWidgets();
                 return true;
             }
-            if (inRect((int) mouseX, (int) mouseY, cx, cy + 28, 100, 26)) {
-                critOnlyOn = !critOnlyOn;
-                Config.get().critOnly = critOnlyOn;
-                Config.save();
-                return true;
-            }
-            if (inRect((int) mouseX, (int) mouseY, cx, cy + 56, 100, 26)) {
-                neuroOn = !neuroOn;
+            if (inRect((int) mouseX, (int) mouseY, cx, cy + 28, 110, 26)) {
+                modeNeuro = true;
+                applyMode();
                 refreshWidgets();
                 return true;
             }
