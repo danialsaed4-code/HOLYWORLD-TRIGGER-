@@ -20,10 +20,28 @@ public final class CritController {
     private static final MinecraftClient MC = MinecraftClient.getInstance();
     private static final Random RNG = new Random();
 
+    // --- Сессионное состояние ---
     private static long lastClickAt = 0L;
     private static long lastTargetChangeAt = 0L;
+    private static long lastDamageAt = 0L;
+    private static long pauseUntil = 0L;
+    private static long targetEnteredZoneAt = 0L;
+    private static long burstUntil = 0L;
+    private static long missRecoverUntil = 0L;
+    private static int burstLeft = 0;
     private static Entity lastTarget = null;
+    private static Entity lastSeenTarget = null;
     private static boolean hitThisFall = false;
+    private static long fallStartedAt = 0L;
+    private static boolean fallSkipped = false;
+
+    // --- Человеческие вероятности ---
+    private static final double SKIP_FALL_CHANCE   = 0.45; // пропуск падения
+    private static final double MISS_CHANCE        = 0.12; // промах
+    private static final double BURST_CHANCE       = 0.25; // серия
+    private static final double PAUSE_CHANCE       = 0.10; // пауза
+    private static final double LATE_CRIT_CHANCE   = 0.15; // поздний крит
+    private static final double EARLY_CRIT_CHANCE  = 0.15; // ранний крит
 
     public static void tick() {
         Config c = Config.get();
@@ -34,32 +52,64 @@ public final class CritController {
         ClientPlayerEntity me = MC.player;
         long now = System.currentTimeMillis();
 
-        // На земле — сбрасываем флаг, ждём следующее падение.
-        if (me.isOnGround()) {
+        // Реакция на кнокбэк: пауза после получения урона.
+        if (now - lastDamageAt < 150 + RNG.nextInt(170)) return;
+
+        boolean onGround = me.isOnGround();
+        boolean falling  = me.getVelocity().y < 0.0 && !onGround;
+
+        // Сброс на земле.
+        if (onGround) {
             hitThisFall = false;
+            fallStartedAt = 0L;
+            fallSkipped = false;
+            lastSeenTarget = null;
+            targetEnteredZoneAt = 0L;
             return;
         }
 
-        // Бьём только когда падаем вниз (крит-фаза).
-        boolean falling = me.getVelocity().y < 0.0;
+        // Вход в падение.
+        if (falling && fallStartedAt == 0L) {
+            fallStartedAt = now;
+            hitThisFall = false;
+            fallSkipped = RNG.nextDouble() < SKIP_FALL_CHANCE;
+        }
+
         if (!falling) return;
+        if (hitThisFall || fallSkipped) return;
 
-        // Один удар на падение.
-        if (hitThisFall) return;
+        // Пауза в серии.
+        if (now < pauseUntil) return;
+        if (now < missRecoverUntil) return;
 
-        // Минимальный интервал между ударами (человечный CPS ~8-11).
-        if (now - lastClickAt < 90 + RNG.nextInt(50)) return;
+        if (RNG.nextDouble() < PAUSE_CHANCE) {
+            pauseUntil = now + 300 + RNG.nextInt(600);
+            return;
+        }
 
         if (me.isUsingItem()) return;
         if (!c.weaponPreference.isEmpty() && !isPreferredWeapon(me.getMainHandStack(), c)) return;
 
         Entity target = pickTarget(me, c);
-        if (target == null) return;
+        if (target == null) {
+            lastSeenTarget = null;
+            targetEnteredZoneAt = 0L;
+            return;
+        }
+
+        // Реакция на появление цели в зоне.
+        if (target != lastSeenTarget) {
+            lastSeenTarget = target;
+            targetEnteredZoneAt = now;
+        }
+        long reaction = 120 + RNG.nextInt(160); // 120-280 мс
+        if (now - targetEnteredZoneAt < reaction) return;
 
         String name = target.getName().getString();
         if (!c.whitelist.isEmpty() && !c.whitelist.contains(name)) return;
         if (c.blacklist.contains(name)) return;
 
+        // Смена цели.
         if (target != lastTarget) {
             if (now - lastTargetChangeAt < c.targetSwitchMinMs
                     + RNG.nextInt((int) Math.max(1, c.targetSwitchMaxMs - c.targetSwitchMinMs))) return;
@@ -67,7 +117,38 @@ public final class CritController {
             lastTargetChangeAt = now;
         }
 
-        if (RNG.nextDouble() < c.missChance) return;
+        // Серия.
+        if (burstLeft == 0 && RNG.nextDouble() < BURST_CHANCE) {
+            burstLeft = 2 + RNG.nextInt(3);
+            burstUntil = now + 600 + RNG.nextInt(600);
+        }
+
+        long interval;
+        if (burstLeft > 0 && now < burstUntil) {
+            interval = 110 + RNG.nextInt(40); // 6-9 CPS
+        } else {
+            interval = 140 + RNG.nextInt(60); // 4-7 CPS
+        }
+        if (now - lastClickAt < interval) return;
+
+        // Промах.
+        if (RNG.nextDouble() < MISS_CHANCE) {
+            missRecoverUntil = now + 150 + RNG.nextInt(150);
+            return;
+        }
+
+        // Тайминг крита: ранний / обычный / поздний.
+        long sinceFall = now - fallStartedAt;
+        long critDelay;
+        double roll = RNG.nextDouble();
+        if (roll < EARLY_CRIT_CHANCE) {
+            critDelay = 40 + RNG.nextInt(40);       // 40-80 мс
+        } else if (roll < EARLY_CRIT_CHANCE + LATE_CRIT_CHANCE) {
+            critDelay = 200 + RNG.nextInt(200);     // 200-400 мс
+        } else {
+            critDelay = 80 + RNG.nextInt(140);      // 80-220 мс
+        }
+        if (sinceFall < critDelay) return;
 
         if (isInReach(me, target, c)) {
             MC.interactionManager.attackEntity(me, target);
@@ -75,7 +156,13 @@ public final class CritController {
             lastClickAt = now;
             hitThisFall = true;
             BehaviorTracker.recordHit(now);
+            if (burstLeft > 0) burstLeft--;
         }
+    }
+
+    /** Вызывать при получении урона (пока не подключено — оставлено для хука). */
+    public static void onLocalPlayerDamaged() {
+        lastDamageAt = System.currentTimeMillis();
     }
 
     private static boolean isPreferredWeapon(ItemStack stack, Config c) {
