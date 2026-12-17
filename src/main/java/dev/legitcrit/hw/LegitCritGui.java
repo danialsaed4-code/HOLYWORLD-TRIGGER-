@@ -27,7 +27,7 @@ public class LegitCritGui extends Screen {
     private static boolean triggerOn = true;
     private static boolean critOnlyOn = true;
     private static boolean neuroOn = false;
-    private static int activeTab = 0; // 0 = Trigger Bot, 1 = Профили
+    private static int activeTab = 0;
     private static ReplayProfile pendingProfile = null;
 
     private TextFieldWidget nameField;
@@ -90,10 +90,10 @@ public class LegitCritGui extends Screen {
         boolean canStop = neuro && rec;
         boolean canSave = neuro && !rec && pendingProfile != null;
 
-        startBtn.setVisible(canStart);
-        stopBtn.setVisible(canStop);
-        saveBtn.setVisible(canSave);
-        nameField.setVisible(canSave);
+        startBtn.visible = canStart;
+        stopBtn.visible = canStop;
+        saveBtn.visible = canSave;
+        nameField.visible = canSave;
     }
 
     @Override
@@ -121,7 +121,7 @@ public class LegitCritGui extends Screen {
                 ctx.drawText(this.textRenderer, "Нейро тригер — запись профиля", rx, y + 68, TEXT, false);
                 if (pendingProfile != null) {
                     ctx.drawText(this.textRenderer, String.format(
-                            "Записано: intervals=%d reactions=%d", 
+                            "Записано: intervals=%d reactions=%d",
                             pendingProfile.intervals.length, pendingProfile.reactions.length),
                             rx, y + 84, TEXT_DIM, false);
                 }
@@ -181,7 +181,6 @@ public class LegitCritGui extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int x = wx(), y = wy();
 
-        // Вкладка Trigger Bot
         if (inRect((int) mouseX, (int) mouseY, x + 6, y + 50, 88, 26)) {
             if (button == 1) {
                 contextOpen = !contextOpen;
@@ -198,14 +197,12 @@ public class LegitCritGui extends Screen {
             return true;
         }
 
-        // Вкладка Профили
         if (inRect((int) mouseX, (int) mouseY, x + 6, y + 80, 88, 26)) {
             activeTab = 1;
             refreshWidgets();
             return true;
         }
 
-        // Переключатель справа (только на вкладке Trigger Bot)
         if (activeTab == 0 && inRect((int) mouseX, (int) mouseY, x + 110, y + 36, 220, 24)) {
             triggerOn = !triggerOn;
             Config.get().triggerEnabled = triggerOn;
@@ -213,7 +210,6 @@ public class LegitCritGui extends Screen {
             return true;
         }
 
-        // Клик по строке профиля
         if (activeTab == 1) {
             Map<String, ReplayProfile> all = ProfileManager.loadAll();
             int i = 0;
@@ -226,7 +222,6 @@ public class LegitCritGui extends Screen {
             }
         }
 
-        // Подменю
         if (contextOpen) {
             int cx = x - 110, cy = y + 50;
             if (inRect((int) mouseX, (int) mouseY, cx, cy, 100, 26)) {
