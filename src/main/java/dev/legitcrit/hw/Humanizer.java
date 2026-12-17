@@ -19,7 +19,7 @@ public final class Humanizer {
     }
 
     public static boolean shouldSkipFall() {
-        double chance = jitterDouble(Config.get().skipFallChance, 0.01);
+        double chance = jitterDouble(Config.get().skipFallChance, 0.005);
         return RNG.nextDouble() < Math.max(0.0, Math.min(1.0, chance));
     }
 
@@ -27,17 +27,13 @@ public final class Humanizer {
         long max = Config.get().fallDelayMaxMs;
         if (max <= 0) return 0;
         long base = (long) (RNG.nextDouble() * (max + 1));
-        long v = Math.max(0L, jitterMs(base, 3));
-        if (ProfileManager.isUsing()) {
-            long r = ProfileManager.getActive().sampleReaction();
-            v = Math.min(80, v + Math.min(40, r / 4));
-        }
-        return v;
+        return Math.max(0L, jitterMs(base, 2));
     }
 
     public static long getAttackInterval() {
         if (ProfileManager.isUsing()) {
-            return ProfileManager.getActive().sampleInterval();
+            long v = ProfileManager.getActive().sampleInterval();
+            return Math.min(v, 140);
         }
         Config c = Config.get();
         long min = c.attackIntervalMinMs;
@@ -47,7 +43,12 @@ public final class Humanizer {
     }
 
     public static boolean shouldMiss() {
-        double chance = jitterDouble(Config.get().missChance, 0.01);
+        double chance = jitterDouble(Config.get().missChance, 0.005);
+        return RNG.nextDouble() < Math.max(0.0, Math.min(1.0, chance));
+    }
+
+    public static boolean shouldSplash() {
+        double chance = jitterDouble(Config.get().splashChance, 0.005);
         return RNG.nextDouble() < Math.max(0.0, Math.min(1.0, chance));
     }
 
@@ -72,7 +73,7 @@ public final class Humanizer {
 
     public static double getMinDot() {
         if (ProfileManager.isUsing()) {
-            return ProfileManager.getActive().sampleMinDot();
+            return Math.min(ProfileManager.getActive().sampleMinDot(), 0.90);
         }
         return Math.max(0.5, Math.min(0.999, jitterDouble(Config.get().minDot, 0.005)));
     }
