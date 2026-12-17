@@ -20,7 +20,8 @@ public final class TargetSelector {
         Vec3d eye = me.getEyePos();
         Vec3d look = me.getRotationVec(1.0f);
         Entity best = null;
-        double bestDot = c.minDot;
+        double bestDot = Humanizer.getMinDot();
+        double reach = Humanizer.getReach();
 
         for (Entity e : MC.world.getEntities()) {
             if (e == me) continue;
@@ -35,7 +36,7 @@ public final class TargetSelector {
             Vec3d aimPoint = e.getPos().add(ox, e.getHeight() * c.hitboxCenterBias + oy, oz);
             Vec3d toTarget = aimPoint.subtract(eye);
             double dist = toTarget.length();
-            if (dist > c.reach) continue;
+            if (dist > reach) continue;
             if (dist < 0.1) continue;
 
             double dot = toTarget.normalize().dotProduct(look);
