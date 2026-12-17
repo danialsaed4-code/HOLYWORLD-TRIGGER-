@@ -25,30 +25,19 @@ public final class CritController {
     private static long lastTargetChangeAt = 0L;
     private static long pauseUntil = 0L;
     private static Entity lastTarget = null;
-    private static long lastDebugLog = 0L;
-
-    private static void debug(String msg) {
-        long now = System.currentTimeMillis();
-        if (now - lastDebugLog < 500) return;
-        lastDebugLog = now;
-        if (MC.player != null) {
-            MC.player.sendMessage(Text.literal("[LC] " + msg), false);
-        }
-    }
 
     public static void tick() {
         Config c = Config.get();
-        if (!c.triggerEnabled) { debug("trigger OFF"); return; }
+        if (!c.triggerEnabled) return;
         if (MC.player == null || MC.world == null) return;
         if (MC.currentScreen != null) return;
 
         ClientPlayerEntity me = MC.player;
         long now = System.currentTimeMillis();
 
-        boolean inFall = me.fallDistance > 0.0f && !me.isOnGround();
-        // Бьём и в прыжке, и в падении — крит засчитается, если fallDistance > 0 в момент удара.
-        boolean inAir = !me.isOnGround();
-        if (!inAir) { debug("not in air"); return; }
+        // Крит-условие: падаем вниз и не на земле.
+        boolean falling = me.getVelocity().y < 0.0 && !me.isOnGround();
+        if (!falling) return;
 
         if (now < pauseUntil) return;
         if (RNG.nextDouble() < c.pauseChance) {
@@ -56,14 +45,14 @@ public final class CritController {
             return;
         }
 
-        if (me.isUsingItem()) { debug("using item"); return; }
-        if (!c.weaponPreference.isEmpty() && !isPreferredWeapon(me.getMainHandStack(), c)) { debug("wrong weapon"); return; }
+        if (me.isUsingItem()) return;
+        if (!c.weaponPreference.isEmpty() && !isPreferredWeapon(me.getMainHandStack(), c)) return;
 
         long interval = BehaviorTracker.nextInterval();
         if (now - lastClickAt < interval) return;
 
         Entity target = pickTarget(me, c);
-        if (target == null) { debug("no target"); return; }
+        if (target == null) return;
 
         String name = target.getName().getString();
         if (!c.whitelist.isEmpty() && !c.whitelist.contains(name)) return;
@@ -83,7 +72,6 @@ public final class CritController {
             me.swingHand(Hand.MAIN_HAND);
             lastClickAt = now;
             BehaviorTracker.recordHit(now);
-            debug("HIT " + name + " fall=" + me.fallDistance);
         }
     }
 
@@ -97,7 +85,7 @@ public final class CritController {
         Vec3d eye = me.getEyePos();
         Vec3d look = me.getRotationVec(1.0f);
         Entity best = null;
-        double bestDot = Math.min(c.minDot, 0.90);
+        double bestDot = c.minDot;
 
         for (Entity e : MC.world.getEntities()) {
             if (e == me || !(e instanceof PlayerEntity)) continue;
@@ -112,7 +100,7 @@ public final class CritController {
             Vec3d aimPoint = e.getPos().add(ox, e.getHeight() * c.hitboxCenterBias + oy, oz);
             Vec3d toTarget = aimPoint.subtract(eye);
             double dist = toTarget.length();
-            if (dist > Math.max(c.reach, 3.0)) continue;
+            if (dist > c.reach) continue;
             if (dist < 0.1) continue;
 
             double dot = toTarget.normalize().dotProduct(look);
@@ -142,6 +130,6 @@ public final class CritController {
     }
 
     private static boolean isInReach(ClientPlayerEntity me, Entity target, Config c) {
-        return me.getPos().distanceTo(target.getPos()) <= Math.max(c.reach, 3.0);
+        return me.getPos().distanceTo(target.getPos()) <= c.reach;
     }
 }
