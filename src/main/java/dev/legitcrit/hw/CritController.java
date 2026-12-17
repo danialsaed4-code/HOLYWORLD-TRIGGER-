@@ -22,13 +22,8 @@ public final class CritController {
 
     private static long lastClickAt = 0L;
     private static long lastTargetChangeAt = 0L;
-    private static long pauseUntil = 0L;
     private static Entity lastTarget = null;
-
-    // Детектор входа в падение
-    private static boolean wasFalling = false;
-    private static long fallStartAt = 0L;
-    private static long strikeAt = 0L;
+    private static boolean hitThisFall = false;
 
     public static void tick() {
         Config c = Config.get();
@@ -39,27 +34,21 @@ public final class CritController {
         ClientPlayerEntity me = MC.player;
         long now = System.currentTimeMillis();
 
-        boolean falling = me.getVelocity().y < 0.0 && !me.isOnGround() && me.fallDistance > 0.0f;
-
-        // Ловим момент входа в падение (апекс прыжка).
-        if (falling && !wasFalling) {
-            fallStartAt = now;
-            // Удар через 40-90 мс после апекса — середина падения, крит гарантирован.
-            strikeAt = now + 40 + RNG.nextInt(51);
-        }
-        wasFalling = falling;
-
-        if (!falling) return;
-        if (now < strikeAt) return;
-
-        // Один удар на падение.
-        if (now - lastClickAt < 80) return;
-
-        if (now < pauseUntil) return;
-        if (RNG.nextDouble() < c.pauseChance) {
-            pauseUntil = now + c.pauseMinMs + RNG.nextInt((int) Math.max(1, c.pauseMaxMs - c.pauseMinMs));
+        // На земле — сбрасываем флаг, ждём следующее падение.
+        if (me.isOnGround()) {
+            hitThisFall = false;
             return;
         }
+
+        // Бьём только когда падаем вниз (крит-фаза).
+        boolean falling = me.getVelocity().y < 0.0;
+        if (!falling) return;
+
+        // Один удар на падение.
+        if (hitThisFall) return;
+
+        // Минимальный интервал между ударами (человечный CPS ~8-11).
+        if (now - lastClickAt < 90 + RNG.nextInt(50)) return;
 
         if (me.isUsingItem()) return;
         if (!c.weaponPreference.isEmpty() && !isPreferredWeapon(me.getMainHandStack(), c)) return;
@@ -84,9 +73,8 @@ public final class CritController {
             MC.interactionManager.attackEntity(me, target);
             me.swingHand(Hand.MAIN_HAND);
             lastClickAt = now;
+            hitThisFall = true;
             BehaviorTracker.recordHit(now);
-            // Сбрасываем strikeAt, чтобы не ударить повторно в этом же падении.
-            strikeAt = Long.MAX_VALUE;
         }
     }
 
