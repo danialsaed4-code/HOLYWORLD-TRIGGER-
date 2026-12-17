@@ -61,11 +61,18 @@ public final class ProfileManager {
         saveAll();
     }
 
+    public static void delete(String name) {
+        loadAll().remove(name);
+        if (name.equals(activeName)) {
+            clearActive();
+        }
+        saveAll();
+    }
+
     public static ReplayProfile get(String name) {
         return loadAll().get(name);
     }
 
-    /** Активировать профиль и включить его использование. */
     public static void setActive(String name) {
         ReplayProfile p = get(name);
         if (p == null) return;
@@ -74,7 +81,6 @@ public final class ProfileManager {
         usingProfile = true;
     }
 
-    /** Выключить использование профиля (вернуться к дефолтному рандому). */
     public static void clearActive() {
         usingProfile = false;
         active = null;
