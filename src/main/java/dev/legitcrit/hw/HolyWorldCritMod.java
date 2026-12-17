@@ -43,6 +43,7 @@ public class HolyWorldCritMod implements ClientModInitializer {
             while (openGuiKey.wasPressed()) {
                 client.setScreen(new LegitCritGui());
             }
+            Recorder.tick(client.player);
             CritController.tick();
         });
     }
