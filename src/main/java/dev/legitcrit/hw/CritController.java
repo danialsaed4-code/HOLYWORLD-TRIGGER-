@@ -8,7 +8,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.Team;
-import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
@@ -26,6 +25,11 @@ public final class CritController {
     private static long pauseUntil = 0L;
     private static Entity lastTarget = null;
 
+    // Детектор входа в падение
+    private static boolean wasFalling = false;
+    private static long fallStartAt = 0L;
+    private static long strikeAt = 0L;
+
     public static void tick() {
         Config c = Config.get();
         if (!c.triggerEnabled) return;
@@ -35,9 +39,21 @@ public final class CritController {
         ClientPlayerEntity me = MC.player;
         long now = System.currentTimeMillis();
 
-        // Крит-условие: падаем вниз и не на земле.
-        boolean falling = me.getVelocity().y < 0.0 && !me.isOnGround();
+        boolean falling = me.getVelocity().y < 0.0 && !me.isOnGround() && me.fallDistance > 0.0f;
+
+        // Ловим момент входа в падение (апекс прыжка).
+        if (falling && !wasFalling) {
+            fallStartAt = now;
+            // Удар через 40-90 мс после апекса — середина падения, крит гарантирован.
+            strikeAt = now + 40 + RNG.nextInt(51);
+        }
+        wasFalling = falling;
+
         if (!falling) return;
+        if (now < strikeAt) return;
+
+        // Один удар на падение.
+        if (now - lastClickAt < 80) return;
 
         if (now < pauseUntil) return;
         if (RNG.nextDouble() < c.pauseChance) {
@@ -47,9 +63,6 @@ public final class CritController {
 
         if (me.isUsingItem()) return;
         if (!c.weaponPreference.isEmpty() && !isPreferredWeapon(me.getMainHandStack(), c)) return;
-
-        long interval = BehaviorTracker.nextInterval();
-        if (now - lastClickAt < interval) return;
 
         Entity target = pickTarget(me, c);
         if (target == null) return;
@@ -72,6 +85,8 @@ public final class CritController {
             me.swingHand(Hand.MAIN_HAND);
             lastClickAt = now;
             BehaviorTracker.recordHit(now);
+            // Сбрасываем strikeAt, чтобы не ударить повторно в этом же падении.
+            strikeAt = Long.MAX_VALUE;
         }
     }
 
