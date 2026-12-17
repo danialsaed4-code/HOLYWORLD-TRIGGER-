@@ -22,33 +22,21 @@ public final class CritController {
 
     private static long lastClickAt = 0L;
     private static long lastTargetChangeAt = 0L;
-    private static long pendingJumpUntil = 0L;
     private static long pauseUntil = 0L;
-    private static boolean jumpRequested = false;
     private static Entity lastTarget = null;
-
-    public static boolean shouldJumpNow(ClientPlayerEntity self) {
-        if (!jumpRequested) return false;
-        if (System.currentTimeMillis() > pendingJumpUntil) {
-            jumpRequested = false;
-            return false;
-        }
-        return self.isOnGround();
-    }
-
-    public static void consumeJump() {
-        jumpRequested = false;
-    }
 
     public static void tick() {
         Config c = Config.get();
         if (!c.triggerEnabled) return;
         if (MC.player == null || MC.world == null) return;
         if (MC.currentScreen != null) return;
-        if (!MC.options.attackKey.isPressed() && !c.triggerEnabled) return;
 
         ClientPlayerEntity me = MC.player;
         long now = System.currentTimeMillis();
+
+        // Бьём только в падении — крит.
+        boolean inFall = me.fallDistance > 0.0f && !me.isOnGround();
+        if (!inFall) return;
 
         if (now < pauseUntil) return;
         if (RNG.nextDouble() < c.pauseChance) {
@@ -78,26 +66,7 @@ public final class CritController {
 
         if (RNG.nextDouble() < c.missChance) return;
 
-        boolean canCritNow = me.fallDistance > 0.0f && !me.isOnGround();
-
-        if (c.critOnly) {
-            if (!canCritNow) {
-                if (me.isOnGround() && RNG.nextDouble() < c.critChance) {
-                    jumpRequested = true;
-                    pendingJumpUntil = now + BehaviorTracker.nextLead();
-                }
-                return;
-            }
-            if (isInReach(me, target, c)) {
-                MC.interactionManager.attackEntity(me, target);
-                me.swingHand(Hand.MAIN_HAND);
-                lastClickAt = now;
-                BehaviorTracker.recordHit(now);
-            }
-            return;
-        }
-
-        if (canCritNow && isInReach(me, target, c)) {
+        if (isInReach(me, target, c)) {
             MC.interactionManager.attackEntity(me, target);
             me.swingHand(Hand.MAIN_HAND);
             lastClickAt = now;
