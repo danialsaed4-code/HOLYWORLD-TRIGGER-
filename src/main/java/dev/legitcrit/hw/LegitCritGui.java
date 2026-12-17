@@ -181,6 +181,7 @@ public class LegitCritGui extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int x = wx(), y = wy();
 
+        // Вкладка Trigger Bot
         if (inRect((int) mouseX, (int) mouseY, x + 6, y + 50, 88, 26)) {
             if (button == 1) {
                 contextOpen = !contextOpen;
@@ -197,12 +198,14 @@ public class LegitCritGui extends Screen {
             return true;
         }
 
+        // Вкладка Профили
         if (inRect((int) mouseX, (int) mouseY, x + 6, y + 80, 88, 26)) {
             activeTab = 1;
             refreshWidgets();
             return true;
         }
 
+        // Переключатель справа
         if (activeTab == 0 && inRect((int) mouseX, (int) mouseY, x + 110, y + 36, 220, 24)) {
             triggerOn = !triggerOn;
             Config.get().triggerEnabled = triggerOn;
@@ -210,18 +213,22 @@ public class LegitCritGui extends Screen {
             return true;
         }
 
+        // Клик по профилю
         if (activeTab == 1) {
             Map<String, ReplayProfile> all = ProfileManager.loadAll();
             int i = 0;
             for (String name : all.keySet()) {
                 if (inRect((int) mouseX, (int) mouseY, x + 110, y + 30 + i * 18, 260, 18)) {
                     ProfileManager.setActive(name);
+                    pendingProfile = null;
+                    refreshWidgets();
                     return true;
                 }
                 i++;
             }
         }
 
+        // Подменю
         if (contextOpen) {
             int cx = x - 110, cy = y + 50;
             if (inRect((int) mouseX, (int) mouseY, cx, cy, 100, 26)) {
