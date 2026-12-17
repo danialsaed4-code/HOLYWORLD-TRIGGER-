@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.InteractionResult;
+import net.minecraft.util.ActionResult;
 import org.lwjgl.glfw.GLFW;
 
 public class HolyWorldCritMod implements ClientModInitializer {
@@ -19,18 +19,16 @@ public class HolyWorldCritMod implements ClientModInitializer {
         Config.get();
         LegitCritHud.register();
 
-        // Чат-команды: /on, /off, /replay record|stop|use|off|show
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
-            if (ChatCommands.handle(message)) return false; // не отправлять на сервер
+            if (ChatCommands.handle(message)) return false;
             return true;
         });
 
-        // Запись ручных ударов (AttackEntityCallback)
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClient()) {
                 Recorder.onManualAttack(player, entity);
             }
-            return InteractionResult.PASS;
+            return ActionResult.PASS;
         });
 
         openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
