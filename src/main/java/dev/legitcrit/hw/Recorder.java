@@ -31,7 +31,6 @@ public final class Recorder {
         attackCount = 0;
     }
 
-    /** Вызывать каждый тик из главного мода. */
     public static void tick(ClientPlayerEntity player) {
         if (!recording) return;
         if (player == null || player.getWorld() == null) return;
@@ -39,9 +38,9 @@ public final class Recorder {
         boolean found = false;
         var eye = player.getEyePos();
         var look = player.getRotationVec(1.0f);
+        var box = player.getBoundingBox().expand(6.0);
 
-        for (Entity e : player.getWorld().getEntities()) {
-            if (e == player) continue;
+        for (Entity e : player.getWorld().getOtherEntities(player, box)) {
             if (!(e instanceof PlayerEntity)) continue;
             if (!(e instanceof LivingEntity le) || !le.isAlive()) continue;
 
