@@ -27,7 +27,12 @@ public final class Humanizer {
         long max = Config.get().fallDelayMaxMs;
         if (max <= 0) return 0;
         long base = (long) (RNG.nextDouble() * (max + 1));
-        return Math.max(0L, jitterMs(base, 3));
+        long v = Math.max(0L, jitterMs(base, 3));
+        if (ProfileManager.isUsing()) {
+            long r = ProfileManager.getActive().sampleReaction();
+            v = Math.min(80, v + Math.min(40, r / 4));
+        }
+        return v;
     }
 
     public static long getAttackInterval() {
