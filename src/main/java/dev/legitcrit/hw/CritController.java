@@ -21,7 +21,9 @@ public final class CritController {
 
         CritDetector.update(me);
 
+        // Всегда только криты — без привязки к падению не бьём.
         if (!CritDetector.shouldHitNow(now)) return;
+
         if (!CombatState.canAttack(now)) return;
         if (me.isUsingItem()) return;
         if (!c.weaponPreference.isEmpty() && !isPreferredWeapon(me.getMainHandStack(), c)) return;
@@ -35,7 +37,9 @@ public final class CritController {
 
         if (!CombatState.canSwitchTo(target, now)) return;
 
-        if (Humanizer.shouldMiss()) {
+        // Мисс 6% + сплеш 4% — взмах без урона.
+        if (Humanizer.shouldMiss() || Humanizer.shouldSplash()) {
+            me.swingHand(Hand.MAIN_HAND);
             CritDetector.markMissed();
             return;
         }
