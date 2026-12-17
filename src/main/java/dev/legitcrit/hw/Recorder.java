@@ -1,4 +1,4 @@
-lpackage dev.legitcrit.hw;
+package dev.legitcrit.hw;
 
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
