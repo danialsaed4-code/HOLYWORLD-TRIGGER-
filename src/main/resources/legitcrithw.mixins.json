@@ -2,6 +2,8 @@
   "required": true,
   "package": "dev.legitcrit.hw.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ClientPlayerEntityMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }
