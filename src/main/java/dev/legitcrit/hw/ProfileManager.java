@@ -2,45 +2,81 @@ package dev.legitcrit.hw;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
+import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class ProfileManager {
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Type MAP_TYPE = new TypeToken<Map<String, ReplayProfile>>() {}.getType();
+
+    private static Map<String, ReplayProfile> profiles = null;
     private static ReplayProfile active = null;
     private static boolean usingProfile = false;
-
-    public static ReplayProfile getActive() { return active; }
-    public static boolean isUsing() { return usingProfile && active != null && active.samples > 0; }
-    public static void setUsing(boolean v) { usingProfile = v; }
-    public static void setActive(ReplayProfile p) { active = p; }
+    private static String activeName = null;
 
     public static Path path() {
-        return FabricLoader.getInstance().getConfigDir().resolve("legitcrit-profile.json");
+        return FabricLoader.getInstance().getConfigDir().resolve("legitcrit-profiles.json");
     }
 
-    public static void save(ReplayProfile p) {
-        Gson gson = new GsonBuilder().setPrettyPrinting().create();
+    public static Map<String, ReplayProfile> loadAll() {
+        if (profiles != null) return profiles;
+        if (Files.exists(path())) {
+            try {
+                Map<String, ReplayProfile> m = GSON.fromJson(Files.readString(path()), MAP_TYPE);
+                if (m != null) {
+                    m.values().forEach(ReplayProfile::recompute);
+                    profiles = m;
+                    return profiles;
+                }
+            } catch (Exception e) {
+                System.err.println("[LegitCritHW] profiles load failed: " + e);
+            }
+        }
+        profiles = new LinkedHashMap<>();
+        return profiles;
+    }
+
+    public static void saveAll() {
         try {
             Files.createDirectories(path().getParent());
-            Files.writeString(path(), gson.toJson(p));
+            Files.writeString(path(), GSON.toJson(loadAll()));
         } catch (IOException e) {
-            System.err.println("[LegitCritHW] profile save failed: " + e);
+            System.err.println("[LegitCritHW] profiles save failed: " + e);
         }
     }
 
-    public static ReplayProfile load() {
-        Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        try {
-            if (Files.exists(path())) {
-                ReplayProfile p = gson.fromJson(Files.readString(path()), ReplayProfile.class);
-                if (p != null) { p.recompute(); return p; }
-            }
-        } catch (IOException e) {
-            System.err.println("[LegitCritHW] profile load failed: " + e);
-        }
-        return null;
+    public static void save(String name, ReplayProfile p) {
+        p.name = name;
+        p.recordedAt = System.currentTimeMillis();
+        p.recompute();
+        loadAll().put(name, p);
+        saveAll();
     }
+
+    public static ReplayProfile get(String name) {
+        return loadAll().get(name);
+    }
+
+    public static void setActive(String name) {
+        ReplayProfile p = get(name);
+        if (p != null) {
+            active = p;
+            activeName = name;
+            usingProfile = true;
+        }
+    }
+
+    public static ReplayProfile getActive() { return active; }
+    public static String getActiveName() { return activeName; }
+    public static boolean isUsing() { return usingProfile && active != null && active.samples > 0; }
+    public static void setUsing(boolean v) { usingProfile = v; }
+    public static void setActiveProfile(ReplayProfile p) { active = p; }
 }
