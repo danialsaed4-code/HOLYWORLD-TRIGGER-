@@ -2,9 +2,13 @@ package dev.legitcrit.hw;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+
+import java.util.Map;
 
 public class LegitCritGui extends Screen {
 
@@ -23,6 +27,11 @@ public class LegitCritGui extends Screen {
     private static boolean triggerOn = true;
     private static boolean critOnlyOn = true;
     private static boolean neuroOn = false;
+    private static int activeTab = 0; // 0 = Trigger Bot, 1 = Профили
+    private static ReplayProfile pendingProfile = null;
+
+    private TextFieldWidget nameField;
+    private ButtonWidget startBtn, stopBtn, saveBtn;
 
     public LegitCritGui() {
         super(Text.literal("KartawaL"));
@@ -32,60 +41,123 @@ public class LegitCritGui extends Screen {
     private int wy() { return this.height / 2 - 110; }
 
     @Override
+    protected void init() {
+        super.init();
+        int x = wx(), y = wy();
+        int rx = x + 110;
+        int by = y + 110;
+
+        nameField = new TextFieldWidget(this.textRenderer, rx + 110, by + 28, 150, 16, Text.literal("Имя профиля"));
+        nameField.setMaxLength(32);
+        this.addDrawableChild(nameField);
+
+        startBtn = ButtonWidget.builder(Text.literal("Начать запись"), b -> {
+            Recorder.start();
+            Config.get().triggerEnabled = false;
+            Config.save();
+            this.close();
+        }).dimensions(rx, by + 4, 100, 18).build();
+        this.addDrawableChild(startBtn);
+
+        stopBtn = ButtonWidget.builder(Text.literal("Закончить"), b -> {
+            pendingProfile = Recorder.stop();
+            refreshWidgets();
+        }).dimensions(rx, by + 4, 100, 18).build();
+        this.addDrawableChild(stopBtn);
+
+        saveBtn = ButtonWidget.builder(Text.literal("Сохранить"), b -> {
+            if (pendingProfile != null) {
+                String name = nameField.getText().trim();
+                if (name.isEmpty()) name = "profile_" + System.currentTimeMillis();
+                ProfileManager.save(name, pendingProfile);
+                pendingProfile = null;
+                nameField.setText("");
+                ProfileManager.setActive(name);
+            }
+            refreshWidgets();
+        }).dimensions(rx + 110, by + 4, 100, 18).build();
+        this.addDrawableChild(saveBtn);
+
+        refreshWidgets();
+    }
+
+    private void refreshWidgets() {
+        if (nameField == null) return;
+        boolean rec = Recorder.isRecording();
+        boolean neuro = neuroOn && activeTab == 0;
+
+        boolean canStart = neuro && !rec && pendingProfile == null;
+        boolean canStop = neuro && rec;
+        boolean canSave = neuro && !rec && pendingProfile != null;
+
+        startBtn.setVisible(canStart);
+        stopBtn.setVisible(canStop);
+        saveBtn.setVisible(canSave);
+        nameField.setVisible(canSave);
+    }
+
+    @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         this.renderBackground(ctx, mouseX, mouseY, delta);
 
         int x = wx(), y = wy(), w = 380, h = 220;
 
-        // Основное окно
         ctx.fill(x, y, x + w, y + h, BG);
-
-        // Левая панель
         ctx.fill(x, y, x + 100, y + h, PANEL);
 
-        // Аватар + название
         ctx.drawTexture(RenderLayer::getGuiTextured, AVATAR, x + 10, y + 10, 0f, 0f, 24, 24, 24, 24);
         ctx.drawText(this.textRenderer, "KartawaL", x + 40, y + 18, ACCENT, false);
 
-        // Вкладки слева
-        int tabY = y + 50;
-        drawTab(ctx, x + 6, tabY, "Trigger Bot", triggerOn, mouseX, mouseY);
+        drawTab(ctx, x + 6, y + 50, "Trigger Bot", activeTab == 0, mouseX, mouseY);
+        drawTab(ctx, x + 6, y + 80, "Профили", activeTab == 1, mouseX, mouseY);
 
-        // Правая панель
         int rx = x + 110;
-        ctx.drawText(this.textRenderer, "Trigger Bot Settings", rx, y + 14, TEXT_DIM, false);
 
-        // Переключатель Trigger
-        drawToggle(ctx, rx, y + 36, 220, "Trigger Bot", triggerOn);
+        if (activeTab == 0) {
+            ctx.drawText(this.textRenderer, "Trigger Bot Settings", rx, y + 14, TEXT_DIM, false);
+            drawToggle(ctx, rx, y + 36, 220, "Trigger Bot", triggerOn);
 
-        // Подменю по правому клику
+            if (neuroOn) {
+                ctx.drawText(this.textRenderer, "Нейро тригер — запись профиля", rx, y + 68, TEXT, false);
+                if (pendingProfile != null) {
+                    ctx.drawText(this.textRenderer, String.format(
+                            "Записано: intervals=%d reactions=%d", 
+                            pendingProfile.intervals.length, pendingProfile.reactions.length),
+                            rx, y + 84, TEXT_DIM, false);
+                }
+            }
+        } else {
+            ctx.drawText(this.textRenderer, "Сохранённые профили", rx, y + 14, TEXT_DIM, false);
+            Map<String, ReplayProfile> all = ProfileManager.loadAll();
+            int i = 0;
+            for (Map.Entry<String, ReplayProfile> e : all.entrySet()) {
+                ReplayProfile p = e.getValue();
+                boolean active = e.getKey().equals(ProfileManager.getActiveName());
+                int color = active ? ACCENT : TEXT;
+                ctx.drawText(this.textRenderer, (active ? "> " : "  ") + e.getKey(),
+                        rx, y + 34 + i * 18, color, false);
+                ctx.drawText(this.textRenderer, String.format("%.0fms | %d",
+                        p.meanInterval, p.samples), rx + 160, y + 34 + i * 18, TEXT_DIM, false);
+                i++;
+            }
+        }
+
         if (contextOpen) {
             int cx = x - 110, cy = y + 50;
             ctx.fill(cx, cy, cx + 100, cy + 120, PANEL_LIGHT);
-
             drawMenuItem(ctx, cx + 6, cy + 8, "Trigger Bot", triggerOn);
             drawMenuItem(ctx, cx + 6, cy + 36, "Только криты", critOnlyOn);
             drawMenuItem(ctx, cx + 6, cy + 64, "Нейро тригер", neuroOn);
         }
 
-        // Окно команды записи при включённом нейро
-        if (neuroOn) {
-            int nx = x, ny = y + h + 8;
-            ctx.fill(nx, ny, nx + 300, ny + 60, PANEL);
-            ctx.drawText(this.textRenderer, "Нейро тригер — запись профиля", nx + 8, ny + 8, TEXT, false);
-            ctx.drawText(this.textRenderer, "/replay record  — начать запись", nx + 8, ny + 24, TEXT_DIM, false);
-            ctx.drawText(this.textRenderer, "/replay stop    — остановить", nx + 8, ny + 40, TEXT_DIM, false);
-        }
-
         super.render(ctx, mouseX, mouseY, delta);
     }
 
-    private void drawTab(DrawContext ctx, int x, int y, String label, boolean on, int mx, int my) {
+    private void drawTab(DrawContext ctx, int x, int y, String label, boolean active, int mx, int my) {
         boolean hover = inRect(mx, my, x, y, 88, 26);
-        int color = on ? ACCENT : ACCENT_OFF;
-        if (hover) color = on ? 0xFFFFFFFF : 0xFF777780;
-        ctx.fill(x, y, x + 88, y + 26, on ? 0xFFFFFFFF : 0xFF2A2A30);
-        ctx.drawText(this.textRenderer, label, x + 8, y + 9, on ? 0xFF101014 : TEXT_DIM, false);
+        ctx.fill(x, y, x + 88, y + 26, active ? 0xFFFFFFFF : 0xFF2A2A30);
+        ctx.drawText(this.textRenderer, label, x + 8, y + 9,
+                active ? 0xFF101014 : (hover ? TEXT : TEXT_DIM), false);
     }
 
     private void drawToggle(DrawContext ctx, int x, int y, int w, String label, boolean on) {
@@ -109,30 +181,55 @@ public class LegitCritGui extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int x = wx(), y = wy();
 
-        // Клик по вкладке Trigger Bot
+        // Вкладка Trigger Bot
         if (inRect((int) mouseX, (int) mouseY, x + 6, y + 50, 88, 26)) {
             if (button == 1) {
                 contextOpen = !contextOpen;
             } else {
-                triggerOn = !triggerOn;
-                Config.get().triggerEnabled = triggerOn;
-                Config.save();
+                if (activeTab != 0) {
+                    activeTab = 0;
+                } else {
+                    triggerOn = !triggerOn;
+                    Config.get().triggerEnabled = triggerOn;
+                    Config.save();
+                }
+                refreshWidgets();
             }
             return true;
         }
 
-        // Клик по переключателю
-        if (inRect((int) mouseX, (int) mouseY, x + 110, y + 36, 220, 24)) {
+        // Вкладка Профили
+        if (inRect((int) mouseX, (int) mouseY, x + 6, y + 80, 88, 26)) {
+            activeTab = 1;
+            refreshWidgets();
+            return true;
+        }
+
+        // Переключатель справа (только на вкладке Trigger Bot)
+        if (activeTab == 0 && inRect((int) mouseX, (int) mouseY, x + 110, y + 36, 220, 24)) {
             triggerOn = !triggerOn;
             Config.get().triggerEnabled = triggerOn;
             Config.save();
             return true;
         }
 
-        // Клик по пунктам подменю
+        // Клик по строке профиля
+        if (activeTab == 1) {
+            Map<String, ReplayProfile> all = ProfileManager.loadAll();
+            int i = 0;
+            for (String name : all.keySet()) {
+                if (inRect((int) mouseX, (int) mouseY, x + 110, y + 30 + i * 18, 260, 18)) {
+                    ProfileManager.setActive(name);
+                    return true;
+                }
+                i++;
+            }
+        }
+
+        // Подменю
         if (contextOpen) {
             int cx = x - 110, cy = y + 50;
-            if (inRect((int) mouseX, (int) mouseY, cx, cy + 0, 100, 26)) {
+            if (inRect((int) mouseX, (int) mouseY, cx, cy, 100, 26)) {
                 triggerOn = !triggerOn;
                 Config.get().triggerEnabled = triggerOn;
                 Config.save();
@@ -146,6 +243,7 @@ public class LegitCritGui extends Screen {
             }
             if (inRect((int) mouseX, (int) mouseY, cx, cy + 56, 100, 26)) {
                 neuroOn = !neuroOn;
+                refreshWidgets();
                 return true;
             }
         }
