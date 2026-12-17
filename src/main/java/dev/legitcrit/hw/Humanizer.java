@@ -8,46 +8,75 @@ public final class Humanizer {
 
     private static final Random RNG = new Random();
 
-    /** 6% падений пропускаем — имитация «не попал в такт». */
-    public static boolean shouldSkipFall() {
-        return RNG.nextDouble() < Config.get().skipFallChance;
+    /** Джиттер в миллисекундах: base ± range. */
+    public static long jitterMs(long base, int range) {
+        if (range <= 0) return base;
+        return base + RNG.nextInt(range * 2 + 1) - range;
     }
 
-    /** Задержка от входа в падение: 0..fallDelayMaxMs. Одна, не складывается. */
+    /** Джиттер в double: base ± range. */
+    public static double jitterDouble(double base, double range) {
+        if (range <= 0) return base;
+        return base + (RNG.nextDouble() * 2.0 - 1.0) * range;
+    }
+
+    /** 6% ± 1% падений пропускаем. */
+    public static boolean shouldSkipFall() {
+        double chance = jitterDouble(Config.get().skipFallChance, 0.01);
+        return RNG.nextDouble() < Math.max(0.0, Math.min(1.0, chance));
+    }
+
+    /** Задержка от входа в падение: 0..fallDelayMaxMs с джиттером ±3 мс. */
     public static long getFallDelay(ClientPlayerEntity me) {
         long max = Config.get().fallDelayMaxMs;
         if (max <= 0) return 0;
-        return (long) (RNG.nextDouble() * (max + 1));
+        long base = (long) (RNG.nextDouble() * (max + 1));
+        return Math.max(0L, jitterMs(base, 3));
     }
 
-    /** Интервал между ударами (если падения идут подряд). */
+    /** Интервал между ударами с джиттером ±4 мс. */
     public static long getAttackInterval() {
         Config c = Config.get();
         long min = c.attackIntervalMinMs;
         long max = c.attackIntervalMaxMs;
-        return min + (long) (RNG.nextDouble() * (max - min + 1));
+        long base = min + (long) (RNG.nextDouble() * (max - min + 1));
+        return Math.max(1L, jitterMs(base, 4));
     }
 
-    /** Второй уровень мисов — уже после выбора цели. */
+    /** Второй уровень мисов: 6% ± 1%. */
     public static boolean shouldMiss() {
-        return RNG.nextDouble() < Config.get().missChance;
+        double chance = jitterDouble(Config.get().missChance, 0.01);
+        return RNG.nextDouble() < Math.max(0.0, Math.min(1.0, chance));
     }
 
+    /** Смещения прицела: ±aimOffsetBlocks с джиттером ±0.02. */
     public static double getAimOffsetX() {
-        return (RNG.nextDouble() - 0.5) * Config.get().aimOffsetBlocks;
+        return jitterDouble(0.0, Config.get().aimOffsetBlocks) + jitterDouble(0.0, 0.02);
     }
 
     public static double getAimOffsetY() {
-        return (RNG.nextDouble() - 0.5) * Config.get().aimOffsetBlocks;
+        return jitterDouble(0.0, Config.get().aimOffsetBlocks) + jitterDouble(0.0, 0.02);
     }
 
     public static double getAimOffsetZ() {
-        return (RNG.nextDouble() - 0.5) * Config.get().aimOffsetBlocks;
+        return jitterDouble(0.0, Config.get().aimOffsetBlocks) + jitterDouble(0.0, 0.02);
     }
 
-    /** Случайная задержка смены цели. */
+    /** Задержка смены цели: min..max с джиттером ±5 мс. */
     public static long getTargetSwitchDelay() {
         Config c = Config.get();
-        return c.targetSwitchMinMs + (long) (RNG.nextDouble() * (c.targetSwitchMaxMs - c.targetSwitchMinMs + 1));
+        long base = c.targetSwitchMinMs
+                + (long) (RNG.nextDouble() * (c.targetSwitchMaxMs - c.targetSwitchMinMs + 1));
+        return Math.max(1L, jitterMs(base, 5));
+    }
+
+    /** Плавающий minDot: base ± 0.005. */
+    public static double getMinDot() {
+        return Math.max(0.5, Math.min(0.999, jitterDouble(Config.get().minDot, 0.005)));
+    }
+
+    /** Плавающий reach: base ± 0.03. */
+    public static double getReach() {
+        return Math.max(1.0, Config.get().reach + jitterDouble(0.0, 0.03));
     }
 }
