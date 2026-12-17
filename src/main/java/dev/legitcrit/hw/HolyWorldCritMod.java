@@ -38,13 +38,19 @@ public class HolyWorldCritMod implements ClientModInitializer {
                 "LegitCrit HW"
         ));
 
+        // Удар — в НАЧАЛЕ тика, как в ванили (до пакета движения).
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (client.player == null) return;
+            CritController.tick();
+        });
+
+        // GUI и запись — можно оставить в конце тика.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
             while (openGuiKey.wasPressed()) {
                 client.setScreen(new LegitCritGui());
             }
             Recorder.tick(client.player);
-            CritController.tick();
         });
     }
 }
