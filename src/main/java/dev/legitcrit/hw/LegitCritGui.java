@@ -2,6 +2,7 @@ package dev.legitcrit.hw;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
@@ -43,7 +44,7 @@ public class LegitCritGui extends Screen {
         ctx.fill(x, y, x + 100, y + h, PANEL);
 
         // Аватар + название
-        ctx.drawTexture(AVATAR, x + 10, y + 10, 0, 0, 24, 24, 24, 24);
+        ctx.drawTexture(RenderLayer::getGuiTextured, AVATAR, x + 10, y + 10, 0f, 0f, 24, 24, 24, 24);
         ctx.drawText(this.textRenderer, "KartawaL", x + 40, y + 18, ACCENT, false);
 
         // Вкладки слева
