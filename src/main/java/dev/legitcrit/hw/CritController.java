@@ -21,7 +21,6 @@ public final class CritController {
     private static final Random RNG = new Random();
 
     private static long lastClickAt = 0L;
-    private static long lastDamageAt = 0L;
     private static long lastTargetChangeAt = 0L;
     private static long pendingJumpUntil = 0L;
     private static long pauseUntil = 0L;
@@ -41,23 +40,15 @@ public final class CritController {
         jumpRequested = false;
     }
 
-    public static void onLocalPlayerDamaged() {
-        lastDamageAt = System.currentTimeMillis();
-    }
-
     public static void tick() {
         Config c = Config.get();
+        if (!c.triggerEnabled) return;
         if (MC.player == null || MC.world == null) return;
         if (MC.currentScreen != null) return;
-        if (!MC.options.attackKey.isPressed()) return;
+        if (!MC.options.attackKey.isPressed() && !c.triggerEnabled) return;
 
         ClientPlayerEntity me = MC.player;
         long now = System.currentTimeMillis();
-
-        if (now - lastDamageAt < c.knockbackImmunityMinMs
-                + RNG.nextInt((int) Math.max(1, c.knockbackImmunityMaxMs - c.knockbackImmunityMinMs))) {
-            return;
-        }
 
         if (now < pauseUntil) return;
         if (RNG.nextDouble() < c.pauseChance) {
@@ -66,7 +57,6 @@ public final class CritController {
         }
 
         if (me.isUsingItem()) return;
-
         if (!c.weaponPreference.isEmpty() && !isPreferredWeapon(me.getMainHandStack(), c)) return;
 
         long interval = BehaviorTracker.nextInterval();
