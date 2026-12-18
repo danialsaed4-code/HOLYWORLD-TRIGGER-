@@ -52,17 +52,9 @@ public final class Humanizer {
         return RNG.nextDouble() < Math.max(0.0, Math.min(1.0, chance));
     }
 
-    public static double getAimOffsetX() {
-        return jitterDouble(0.0, Config.get().aimOffsetBlocks) + jitterDouble(0.0, 0.02);
-    }
-
-    public static double getAimOffsetY() {
-        return jitterDouble(0.0, Config.get().aimOffsetBlocks) + jitterDouble(0.0, 0.02);
-    }
-
-    public static double getAimOffsetZ() {
-        return jitterDouble(0.0, Config.get().aimOffsetBlocks) + jitterDouble(0.0, 0.02);
-    }
+    public static double getAimOffsetX() { return 0.0; }
+    public static double getAimOffsetY() { return 0.0; }
+    public static double getAimOffsetZ() { return 0.0; }
 
     public static long getTargetSwitchDelay() {
         Config c = Config.get();
@@ -72,13 +64,11 @@ public final class Humanizer {
     }
 
     public static double getMinDot() {
-        if (ProfileManager.isUsing()) {
-            return Math.min(ProfileManager.getActive().sampleMinDot(), 0.90);
-        }
-        return Math.max(0.5, Math.min(0.999, jitterDouble(Config.get().minDot, 0.005)));
+        // Никаких мягких порогов — только 0.985+, иначе GrimAC Hitboxes.
+        return Math.max(0.985, Math.min(0.995, jitterDouble(0.99, 0.002)));
     }
 
     public static double getReach() {
-        return Math.max(1.0, Config.get().reach + jitterDouble(0.0, 0.03));
+        return Math.max(1.0, Config.get().reach + jitterDouble(0.0, 0.02));
     }
 }
