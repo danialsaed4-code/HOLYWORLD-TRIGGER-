@@ -8,6 +8,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
@@ -16,11 +17,10 @@ public final class TargetSelector {
     private static final MinecraftClient MC = MinecraftClient.getInstance();
 
     public static Entity select(ClientPlayerEntity me) {
-        Config c = Config.get();
         Vec3d eye = me.getEyePos();
         Vec3d look = me.getRotationVec(1.0f);
         Entity best = null;
-        double bestDot = Humanizer.getMinDot();
+        double bestDot = 0.985;
         double reach = Humanizer.getReach();
 
         for (Entity e : MC.world.getEntities()) {
@@ -29,12 +29,8 @@ public final class TargetSelector {
             if (!(e instanceof LivingEntity le) || !le.isAlive()) continue;
             if (isTeammate(me, (PlayerEntity) e)) continue;
 
-            double ox = Humanizer.getAimOffsetX();
-            double oy = Humanizer.getAimOffsetY();
-            double oz = Humanizer.getAimOffsetZ();
-
-            Vec3d aimPoint = e.getPos().add(ox, e.getHeight() * c.hitboxCenterBias + oy, oz);
-            Vec3d toTarget = aimPoint.subtract(eye);
+            Vec3d center = e.getPos().add(0, e.getHeight() * 0.5, 0);
+            Vec3d toTarget = center.subtract(eye);
             double dist = toTarget.length();
             if (dist > reach) continue;
             if (dist < 0.1) continue;
@@ -42,8 +38,13 @@ public final class TargetSelector {
             double dot = toTarget.normalize().dotProduct(look);
             if (dot < bestDot) continue;
 
+            // Точка на луче взгляда на расстоянии до цели должна лежать в хитбоксе.
+            Vec3d hitPoint = eye.add(look.multiply(dist));
+            Box box = e.getBoundingBox().expand(0.05);
+            if (!box.contains(hitPoint)) continue;
+
             HitResult hit = MC.world.raycast(new RaycastContext(
-                    eye, aimPoint,
+                    eye, center,
                     RaycastContext.ShapeType.COLLIDER,
                     RaycastContext.FluidHandling.NONE, me));
             if (hit.getType() != HitResult.Type.MISS) continue;
