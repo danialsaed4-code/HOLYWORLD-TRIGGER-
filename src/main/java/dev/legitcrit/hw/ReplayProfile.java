@@ -12,8 +12,8 @@ public final class ReplayProfile {
 
     public double meanInterval = 140;
     public double stdInterval = 25;
-    public double meanDot = 0.95;
-    public double stdDot = 0.02;
+    public double meanDot = 0.99;
+    public double stdDot = 0.01;
     public double meanReaction = 200;
     public double stdReaction = 50;
     public int samples = 0;
@@ -59,11 +59,8 @@ public final class ReplayProfile {
     }
 
     public double sampleMinDot() {
-        if (dots.length == 0) return Config.get().minDot;
-        double base = dots[RNG.nextInt(dots.length)];
-        double jitter = RNG.nextGaussian() * Math.max(0.002, stdDot * 0.1);
-        double v = base + jitter;
-        return Math.max(0.80, Math.min(0.995, v));
+        // Профиль не может опустить порог ниже безопасного для Hitboxes.
+        return 0.985 + RNG.nextDouble() * 0.01;
     }
 
     public long sampleReaction() {
