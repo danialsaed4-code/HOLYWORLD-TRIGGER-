@@ -18,9 +18,9 @@ public final class Humanizer {
         return base + (RNG.nextDouble() * 2.0 - 1.0) * range;
     }
 
+    /** Падение не пропускаем — только криты. */
     public static boolean shouldSkipFall() {
-        double chance = jitterDouble(Config.get().skipFallChance, 0.005);
-        return RNG.nextDouble() < Math.max(0.0, Math.min(1.0, chance));
+        return false;
     }
 
     public static long getFallDelay(ClientPlayerEntity me) {
@@ -33,7 +33,7 @@ public final class Humanizer {
     public static long getAttackInterval() {
         if (ProfileManager.isUsing()) {
             long v = ProfileManager.getActive().sampleInterval();
-            return Math.min(v, 140);
+            return Math.min(v, 160);
         }
         Config c = Config.get();
         long min = c.attackIntervalMinMs;
@@ -64,7 +64,6 @@ public final class Humanizer {
     }
 
     public static double getMinDot() {
-        // Никаких мягких порогов — только 0.985+, иначе GrimAC Hitboxes.
         return Math.max(0.985, Math.min(0.995, jitterDouble(0.99, 0.002)));
     }
 
