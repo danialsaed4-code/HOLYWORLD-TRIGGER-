@@ -16,16 +16,25 @@ public final class Config {
     public boolean triggerEnabled = true;
     public int toggleKey = 82;
 
+    // Cortex-like поведение
+    public boolean requireAttackKey = true; // бить только при зажатой ЛКМ
+    public double normalHitChance = 0.20;   // 20% обычных ударов на земле
+    public double airSwingChance = 0.12;    // 12% взмахов в воздух
+    public double pauseChance = 0.06;       // 6% пауз
+    public long pauseMinMs = 400;
+    public long pauseMaxMs = 1200;
+    public long antiAfkMs = 3000;           // не бить, если стоишь > 3 сек
+
     public double skipFallChance = 0.0;
-    public long fallDelayMaxMs = 10;
-    public double missChance = 0.06;
-    public double splashChance = 0.04;
+    public long fallDelayMaxMs = 20;
+    public double missChance = 0.03;
+    public double splashChance = 0.02;
     public long attackIntervalMinMs = 80;
-    public long attackIntervalMaxMs = 140;
+    public long attackIntervalMaxMs = 160;
     public double aimOffsetBlocks = 0.0;
     public double hitboxCenterBias = 0.5;
-    public long targetSwitchMinMs = 60;
-    public long targetSwitchMaxMs = 140;
+    public long targetSwitchMinMs = 80;
+    public long targetSwitchMaxMs = 200;
 
     public List<String> whitelist = List.of();
     public List<String> blacklist = List.of();
