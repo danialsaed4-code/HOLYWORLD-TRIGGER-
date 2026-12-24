@@ -13,9 +13,13 @@ public final class Recorder {
     private static boolean recording = false;
     private static long lastAttackAt = 0L;
     private static long targetAppearedAt = 0L;
+    private static long fallStartAt = 0L;
+
     private static final List<Long> intervals = new ArrayList<>();
     private static final List<Double> dots = new ArrayList<>();
     private static final List<Long> reactions = new ArrayList<>();
+    private static final List<Long> fallDelays = new ArrayList<>();
+
     private static int attackCount = 0;
 
     public static boolean isRecording() { return recording; }
@@ -26,8 +30,10 @@ public final class Recorder {
         intervals.clear();
         dots.clear();
         reactions.clear();
+        fallDelays.clear();
         lastAttackAt = 0L;
         targetAppearedAt = 0L;
+        fallStartAt = 0L;
         attackCount = 0;
     }
 
@@ -55,6 +61,17 @@ public final class Recorder {
             targetAppearedAt = System.currentTimeMillis();
         }
         if (!found) targetAppearedAt = 0L;
+
+        boolean nowFalling = player.getVelocity().y < 0.0
+                && !player.isOnGround()
+                && player.fallDistance > 0.0f;
+
+        if (nowFalling && fallStartAt == 0L) {
+            fallStartAt = System.currentTimeMillis();
+        }
+        if (!nowFalling) {
+            fallStartAt = 0L;
+        }
     }
 
     public static void onManualAttack(PlayerEntity player, Entity target) {
@@ -76,6 +93,12 @@ public final class Recorder {
             targetAppearedAt = 0L;
         }
 
+        if (fallStartAt != 0L && player.fallDistance > 0.0f) {
+            long fd = now - fallStartAt;
+            if (fd >= 0 && fd < 300) fallDelays.add(fd);
+            fallStartAt = 0L;
+        }
+
         var eye = player.getEyePos();
         var look = player.getRotationVec(1.0f);
         var targetPos = target.getPos().add(0, target.getHeight() * 0.5, 0);
@@ -92,6 +115,7 @@ public final class Recorder {
         p.intervals = intervals.stream().mapToLong(Long::longValue).toArray();
         p.dots = dots.stream().mapToDouble(Double::doubleValue).toArray();
         p.reactions = reactions.stream().mapToLong(Long::longValue).toArray();
+        p.fallDelays = fallDelays.stream().mapToLong(Long::longValue).toArray();
         p.recompute();
         return p;
     }
