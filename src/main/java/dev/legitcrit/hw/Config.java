@@ -16,23 +16,17 @@ public final class Config {
     public boolean triggerEnabled = true;
     public int toggleKey = 82;
 
-    // Человеческие факторы
-    public double airSwingChance = 0.12;
-    public double pauseChance = 0.06;
-    public long pauseMinMs = 400;
-    public long pauseMaxMs = 1200;
-    public long antiAfkMs = 2500;
-
-    public long fallDelayMaxMs = 15;
-    public double missChance = 0.06;
-    public double splashChance = 0.04;
-    public long attackIntervalMinMs = 80;
-    public long attackIntervalMaxMs = 160;
+    // Чистые криты — без миссов, сплешей, пауз, обычных ударов.
+    public long fallDelayMaxMs = 0;
+    public double missChance = 0.0;
+    public double splashChance = 0.0;
+    public long attackIntervalMinMs = 0;
+    public long attackIntervalMaxMs = 0;
 
     public double aimOffsetBlocks = 0.0;
     public double hitboxCenterBias = 0.5;
-    public long targetSwitchMinMs = 80;
-    public long targetSwitchMaxMs = 200;
+    public long targetSwitchMinMs = 0;
+    public long targetSwitchMaxMs = 0;
 
     public List<String> whitelist = List.of();
     public List<String> blacklist = List.of();
