@@ -20,7 +20,7 @@ public final class TargetSelector {
         Vec3d eye = me.getEyePos();
         Vec3d look = me.getRotationVec(1.0f);
         Entity best = null;
-        double bestDot = 0.985;
+        double bestDot = Humanizer.getMinDot();
         double reach = Humanizer.getReach();
 
         for (Entity e : MC.world.getEntities()) {
@@ -38,7 +38,6 @@ public final class TargetSelector {
             double dot = toTarget.normalize().dotProduct(look);
             if (dot < bestDot) continue;
 
-            // Точка на луче взгляда на расстоянии до цели должна лежать в хитбоксе.
             Vec3d hitPoint = eye.add(look.multiply(dist));
             Box box = e.getBoundingBox().expand(0.05);
             if (!box.contains(hitPoint)) continue;
