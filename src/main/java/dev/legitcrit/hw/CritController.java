@@ -28,7 +28,7 @@ public final class CritController {
         ClientPlayerEntity me = MC.player;
         long now = System.currentTimeMillis();
 
-        // Anti-AFK: если стоишь на месте > antiAfkMs — не бьём.
+        // Anti-AFK
         Vec3d pos = me.getPos();
         if (lastPos == null || pos.squaredDistanceTo(lastPos) > 0.01) {
             lastPos = pos;
@@ -36,10 +36,7 @@ public final class CritController {
         }
         if (c.antiAfkMs > 0 && now - lastPosChangeAt > c.antiAfkMs) return;
 
-        // Требуем зажатую ЛКМ (как Cortex).
-        boolean attackHeld = MC.options.attackKey.isPressed();
-        if (c.requireAttackKey && !attackHeld) return;
-
+        // Паузы
         if (now < pauseUntil) return;
         if (RNG.nextDouble() < c.pauseChance) {
             pauseUntil = now + c.pauseMinMs + RNG.nextInt((int) Math.max(1, c.pauseMaxMs - c.pauseMinMs));
@@ -53,9 +50,9 @@ public final class CritController {
 
         Entity target = TargetSelector.select(me);
 
-        // Взмахи в воздух, если цели нет (имитация спама).
+        // Взмахи в воздух, если цели нет
         if (target == null) {
-            if (attackHeld && now - lastSwingAt > 120 + RNG.nextInt(120)
+            if (now - lastSwingAt > 150 + RNG.nextInt(150)
                     && RNG.nextDouble() < c.airSwingChance) {
                 me.swingHand(Hand.MAIN_HAND);
                 lastSwingAt = now;
@@ -70,34 +67,21 @@ public final class CritController {
         if (!CombatState.canAttack(now)) return;
         if (!CombatState.canSwitchTo(target, now)) return;
 
-        boolean inFall = me.getVelocity().y < 0.0 && !me.isOnGround();
+        // Только криты
+        if (!CritDetector.shouldHitNow(now)) return;
 
-        if (inFall) {
-            // Крит-фаза.
-            if (!CritDetector.shouldHitNow(now)) return;
-            if (Humanizer.shouldMiss() || Humanizer.shouldSplash()) {
-                me.swingHand(Hand.MAIN_HAND);
-                CritDetector.markMissed();
-                return;
-            }
-            if (isInReach(me, target, c)) {
-                MC.interactionManager.attackEntity(me, target);
-                me.swingHand(Hand.MAIN_HAND);
-                CombatState.recordAttack(now);
-                CritDetector.markHit();
-                BehaviorTracker.recordHit(now);
-            }
+        if (Humanizer.shouldMiss() || Humanizer.shouldSplash()) {
+            me.swingHand(Hand.MAIN_HAND);
+            CritDetector.markMissed();
             return;
         }
 
-        // На земле — обычный удар с шансом normalHitChance.
-        if (c.normalHitChance > 0 && RNG.nextDouble() < c.normalHitChance) {
-            if (isInReach(me, target, c)) {
-                MC.interactionManager.attackEntity(me, target);
-                me.swingHand(Hand.MAIN_HAND);
-                CombatState.recordAttack(now);
-                BehaviorTracker.recordHit(now);
-            }
+        if (isInReach(me, target, c)) {
+            MC.interactionManager.attackEntity(me, target);
+            me.swingHand(Hand.MAIN_HAND);
+            CombatState.recordAttack(now);
+            CritDetector.markHit();
+            BehaviorTracker.recordHit(now);
         }
     }
 
