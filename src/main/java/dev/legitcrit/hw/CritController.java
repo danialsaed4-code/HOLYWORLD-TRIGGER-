@@ -21,6 +21,10 @@ public final class CritController {
 
         CritDetector.update(me);
 
+        // Бить только при зажатой ЛКМ
+        if (c.requireAttackKey && !MC.options.attackKey.isPressed()) return;
+
+        // Только криты: удар строго в падении с fallDistance > 0.
         if (!CritDetector.shouldHitNow(now)) return;
         if (!CombatState.canAttack(now)) return;
         if (me.isUsingItem()) return;
