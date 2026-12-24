@@ -16,6 +16,9 @@ public final class Config {
     public boolean triggerEnabled = true;
     public int toggleKey = 82;
 
+    // Бить только при зажатой ЛКМ
+    public boolean requireAttackKey = true;
+
     // Чистые криты — без миссов, сплешей, пауз, обычных ударов.
     public long fallDelayMaxMs = 0;
     public double missChance = 0.0;
